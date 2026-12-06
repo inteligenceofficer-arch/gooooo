@@ -87,6 +87,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .qitem cite{display:block;font:400 11.5px 'Noto Sans KR',sans-serif;color:var(--muted);font-style:normal}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a2823;color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
+.posepv{width:84px;height:84px;flex:none;border:1px solid var(--line);border-radius:10px;background:#fffefa;padding:6px}
 .imglist{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .imglist figure{margin:0;width:110px;font-size:11px;color:var(--muted);text-align:center}
 .imglist img{width:110px;height:84px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
@@ -178,7 +179,42 @@ const WM=Object.fromEntries(WEATHER.map(w=>[w[0],w]));
 function wText(e,emoji){const w=WM[e.weather];let s=w?((emoji?w[1]+' ':'')+w[2]):'';if(e.temp!==''&&e.temp!=null)s+=(s?' ':'')+e.temp+'°C';return s;}
 const SIZES={a5:{n:'A5 (148×210mm)',w:148,h:210},sin:{n:'신국판 (152×225mm)',w:152,h:225},a4:{n:'A4 (210×297mm)',w:210,h:297}};
 
-/* 명언은 원전·널리 알려진 말을 한국어로 옮긴 의역입니다. */
+/* 명언은 원전·널리 알려진 말을 한국어·영어로 옮긴 의역입니다. (아래 QEN은 Q와 같은 순서) */
+const QEN=[
+'Posture should be steady and comfortable.',
+'Yoga is the stilling of the fluctuations of the mind.',
+'Practice becomes firmly grounded when it is pursued for a long time, without break, and with devotion.',
+'Perfection in posture comes when effort relaxes and the mind rests on the infinite.',
+'Pain that has not yet come can be avoided.',
+'Through practice and non-attachment, the movements of the mind come to rest.',
+'From contentment, unsurpassed happiness is gained.',
+'Cultivate friendliness toward the happy, compassion for the suffering, joy for the virtuous, and equanimity toward the wrongdoer.',
+'The mind is also calmed by the exhalation and the pause of the breath.',
+'When disturbed by negative thoughts, cultivate the opposite.',
+'Now, the teaching of yoga begins.',
+'When non-violence is firmly established, hostility ceases in its presence.',
+'From steady posture, one is no longer disturbed by the pairs of opposites.',
+'Meditation is the unbroken flow of the mind toward a single object.',
+'Even the wise are touched by the fear of death.',
+'Mistaking the impermanent for the permanent: this is ignorance.',
+'Illness, sloth, doubt, carelessness, laziness, indulgence and delusion are the obstacles that scatter the mind.',
+'Equanimity is called yoga.',
+'You have a right to your actions, but never to the fruits of your actions.',
+'Lift yourself by your own self; let not the self be degraded.',
+'Yoga relieves suffering for one who is moderate in eating and recreation, in work, and in sleeping and waking.',
+'When the breath wanders, the mind is unsteady; when the breath is still, the mind is still.',
+'Young or old, sick or weak, one who practices without laziness attains success.',
+'Practice, and all is coming.',
+'Yoga teaches us to cure what need not be endured and endure what cannot be cured.',
+'Breathing in, I calm body and mind. Breathing out, I smile.',
+'Feelings come and go like clouds in a windy sky. Conscious breathing is my anchor.',
+'You can’t stop the waves, but you can learn to surf.',
+'Nature does not hurry, yet everything is accomplished.',
+'A journey of a thousand miles begins with a single step.',
+'Pain is inevitable. Suffering is optional.',
+'Mind is the forerunner of all things; mind leads them all.',
+'Better than a thousand hollow words is one word that brings peace.'
+];
 const Q=[
 ['자세는 안정되고 편안해야 한다.','파탄잘리, 요가 수트라 2.46',['몸','자세']],
 ['요가란 마음의 작용을 가라앉히는 것이다.','파탄잘리, 요가 수트라 1.2',['마음']],
@@ -213,8 +249,9 @@ const Q=[
 ['아픔은 피할 수 없지만, 괴로움은 선택이다.','무라카미 하루키',['몸','나이']],
 ['마음은 모든 것에 앞선다. 마음이 모든 것을 이끈다.','법구경 1',['마음']],
 ['천 마디 공허한 말보다, 평화를 가져오는 한 마디가 낫다.','법구경 100',['마음','관계']]
-].map(a=>({text:a[0],src:a[1],tags:a[2]}));
-function randomQuote(except){let q;do{q=Q[Math.floor(Math.random()*Q.length)];}while(except&&q.text===except&&Q.length>1);return{text:q.text,src:q.src};}
+].map((a,i)=>({text:a[0],src:a[1],tags:a[2],en:QEN[i]||''}));
+function randomQuote(except){let q;do{q=Q[Math.floor(Math.random()*Q.length)];}while(except&&q.text===except&&Q.length>1);return{text:q.text,src:q.src,en:q.en};}
+const qEn=q=>(q&&(q.en||((Q.find(x=>x.text===q.text)||{}).en)))||'';
 
 /* ───────── state ───────── */
 let book={v:1,title:'요가를 하며 생각한 것들',subtitle:'40대 아재의 요가 일지',author:'',cover:null,entries:[],places:[],size:'a5',toc:true};
@@ -270,7 +307,7 @@ function addSample(){
     {t:'p',text:'마흔을 넘기고 처음으로 요가 매트 위에 섰다. 선생님은 편안하게 앞으로 숙여보라고 했지만, 내 손끝과 발끝 사이에는 서른 센티미터쯤의 현실이 놓여 있었다.'},
     {t:'p',text:'옆 자리 수강생의 손바닥은 바닥에 닿았다. 나는 애써 모르는 척 천장을 올려다보았다. 그러다 문득 이 자세가 무엇을 위한 것인지 생각했다. 닿는 것이 목적일까, 아니면 닿지 않는 지금의 나를 그대로 바라보는 것이 목적일까.'},
     {t:'p',text:'숨을 내쉬자 허리가 아주 조금 풀렸다. 오늘의 기록은 그것이면 충분하다.'}];
-  e.quote={text:Q[3][0],src:Q[3][1]};
+  e.quote={text:Q[3].text,src:Q[3].src,en:Q[3].en};
   book.entries.push(e);touch();go('edit',e.id);
 }
 
@@ -302,13 +339,23 @@ function viewEdit(root){
   renderBlocks(e);
   /* quote */
   const qBox=h('div',{class:'qtext'});
-  const paintQ=()=>{qBox.replaceChildren(h('span',null,'“'+e.quote.text+'”'),h('cite',null,'— '+e.quote.src));};
+  const paintQ=()=>{qBox.replaceChildren(h('span',null,'“'+e.quote.text+'”'),qEn(e.quote)?h('div',{style:'font-size:13px;color:#6d675b;margin-top:4px;line-height:1.6'},'“'+qEn(e.quote)+'”'):null,h('cite',null,'— '+e.quote.src));};
   paintQ();
+  /* 배경 동작 */
+  const posePv=h('div',{class:'posepv'});
+  const paintPose=()=>{posePv.innerHTML=e.pose&&POSES[e.pose]?poseSvg(POSES[e.pose]):'';};
+  const poseSel=h('select',{style:'max-width:260px',onchange:ev=>{e.pose=ev.target.value;paintPose();touch();}},
+    h('option',{value:''},'자동 (쪽마다 다르게)'),h('option',{value:'none'},'넣지 않음'),
+    POSE_KEYS.map(k=>h('option',{value:k,selected:e.pose===k},POSES[k].n)));
+  poseSel.value=e.pose||'';paintPose();
   wrap.append(h('div',{class:'card'},h('h3',null,'이 페이지의 명언'),
     h('div',{class:'qcard'},qBox,h('div',{class:'row'},
       h('button',{class:'btn',onclick:()=>{e.quote=randomQuote(e.quote.text);paintQ();touch();}},'🎲 다른 명언'),
       h('button',{class:'btn',onclick:async()=>{const q=await pickQuote();if(q){e.quote=q;paintQ();touch();}}},'고르기·직접 쓰기'))),
-    h('p',{class:'hint'},'일지가 여러 쪽이 되면 둘째 쪽부터는 명언이 자동으로 이어서 들어가요.')));
+    h('p',{class:'hint'},'명언은 한글과 영어로 함께 들어가요. 일지가 여러 쪽이 되면 둘째 쪽부터는 명언이 자동으로 이어서 들어가요.')));
+  wrap.append(h('div',{class:'card'},h('h3',null,'쪽 배경 동작'),
+    h('div',{class:'row',style:'flex-wrap:nowrap'},posePv,h('div',{style:'flex:1;min-width:0'},poseSel,
+      h('p',{class:'hint'},'각 쪽 뒤에 아주 흐리게 깔리는 요가 동작이에요. 자동으로 두면 쪽마다 다른 동작이 나오고, 하나를 고르면 이 일지 전체에 그 동작이 쓰여요.')))));
   wrap.append(h('div',{class:'row',style:'justify-content:space-between'},
     h('button',{class:'btn danger',onclick:async()=>{if(await confirmBox('이 일지를 삭제할까요? 되돌릴 수 없어요.','삭제',true)){book.entries=book.entries.filter(x=>x.id!==e.id);cur=null;touch();go('list');}}},'일지 삭제'),
     h('div',{class:'row'},h('button',{class:'btn',onclick:()=>go('list')},'목록으로'),h('button',{class:'btn pri',onclick:()=>go('export')},'책으로 보기'))));
@@ -319,7 +366,7 @@ function renderBlocks(e){
   const ins=i=>h('div',{class:'ins'},
     h('button',{class:'mini',onclick:()=>{e.blocks.splice(i,0,{t:'p',text:''});renderBlocks(e);touch();}},'＋ 글'),
     h('button',{class:'mini',onclick:()=>photo(e,i,true)},'📷 촬영'),
-    h('button',{class:'mini',onclick:()=>photo(e,i,false)},'🖼 사진첩'));
+    h('button',{class:'mini',onclick:()=>photo(e,i,false)},'🖼 사진첩 (여러 장)'));
   e.blocks.forEach((b,i)=>{box.append(ins(i));box.append(b.t==='img'?imgBlock(e,b,i):textBlock(e,b,i));});
   box.append(ins(e.blocks.length));
 }
@@ -338,7 +385,9 @@ function imgBlock(e,b,i){
   const n=e.blocks.slice(0,i+1).filter(x=>x.t==='img').length;
   const cap=h('input',{type:'text',placeholder:'사진 설명 (선택)',value:b.caption||'',oninput:ev=>{b.caption=ev.target.value;touch();}});
   return h('div',{class:'blk'},h('div',{class:'imgb'},h('img',{src:b.src,alt:b.caption||''}),cap),
-    tools(e,i,h('button',{onclick:()=>saveFile(imgName(e,n),dataUrlToBlob(b.src))},'사진 저장')));
+    tools(e,i,[
+      h('button',{title:'바로 다음 사진과 한 줄에 나란히 놓아요',style:b.half?'color:var(--accent);font-weight:700':'',onclick:()=>{b.half=!b.half;renderBlocks(e);touch();}},b.half?'나란히 ✓':'나란히'),
+      h('button',{onclick:()=>saveFile(imgName(e,n),dataUrlToBlob(b.src))},'사진 저장')]));
 }
 const imgName=(e,n)=>e.date+'_'+pad(n)+'.jpg';
 function photo(e,i,camera){pend={e,i};(camera?$('#camIn'):$('#galIn')).click();}
@@ -355,13 +404,15 @@ async function compress(file,max,q){
 }
 async function onPhotos(files){
   if(!pend||!files.length)return;
-  const {e,i}=pend;let at=i,ok=0;
+  const {e,i}=pend;let at=i,ok=0;const added=[];
   for(const f of files){
-    try{const r=await compress(f,1500,.85);e.blocks.splice(at++,0,{t:'img',src:r.src,w:r.w,h:r.h,caption:''});ok++;}
+    try{const r=await compress(f,1500,.85);const nb={t:'img',src:r.src,w:r.w,h:r.h,caption:''};e.blocks.splice(at++,0,nb);added.push(nb);ok++;}
     catch(err){toast('이 사진은 읽지 못했어요: '+f.name);}
   }
+  if(added.length>1)added.forEach(x=>{x.half=true;});
   if(ok){if(e.blocks[at]===undefined||e.blocks[at].t==='img')e.blocks.splice(at,0,{t:'p',text:''});
-    if(view==='edit'&&cur===e.id)renderBlocks(e);touch();toast(ok+'장 추가했어요');}
+    if(view==='edit'&&cur===e.id)renderBlocks(e);touch();
+    toast(ok>1?ok+'장 추가했어요. 둘씩 나란히 배치했고, 사진 아래 “나란히”로 바꿀 수 있어요':'1장 추가했어요. 더 넣으려면 📷 또는 🖼를 다시 누르세요');}
 }
 $('#camIn').addEventListener('change',ev=>{onPhotos([...ev.target.files]);ev.target.value='';});
 $('#galIn').addEventListener('change',ev=>{onPhotos([...ev.target.files]);ev.target.value='';});
@@ -372,20 +423,21 @@ function pickQuote(){
     const tags=[...new Set(Q.flatMap(q=>q.tags))];let tag='';
     const list=h('div'),chips=h('div',{class:'chips',style:'margin-bottom:4px'});
     const cText=h('textarea',{rows:2,placeholder:'직접 쓴 문장이나 좋아하는 구절',style:'min-height:60px'});
+    const cEn=h('textarea',{rows:2,placeholder:'영어 문장 (선택)',style:'min-height:60px;margin-top:6px'});
     const cSrc=h('input',{type:'text',placeholder:'출처 (예: 내 노트)',style:'margin-top:6px'});
     let done=false;
     const finish=v=>{if(done)return;done=true;bg.remove();res(v);};
     const paint=()=>{
       chips.replaceChildren(h('button',{class:'chip'+(tag===''?' on':''),onclick:()=>{tag='';paint();}},'전체'),...tags.map(t=>h('button',{class:'chip'+(tag===t?' on':''),onclick:()=>{tag=t;paint();}},t)));
-      list.replaceChildren(...Q.filter(q=>!tag||q.tags.includes(tag)).map(q=>h('button',{class:'qitem',onclick:()=>finish({text:q.text,src:q.src})},'“'+q.text+'”',h('cite',null,'— '+q.src))));
+      list.replaceChildren(...Q.filter(q=>!tag||q.tags.includes(tag)).map(q=>h('button',{class:'qitem',onclick:()=>finish({text:q.text,src:q.src,en:q.en})},'“'+q.text+'”',h('div',{style:'font-size:12.5px;color:#6d675b;line-height:1.55'},q.en),h('cite',null,'— '+q.src))));
     };
     paint();
     const bg=h('div',{class:'mbg',onclick:ev=>{if(ev.target===bg)finish(null);}},
       h('div',{class:'mbox'},h('h3',null,'명언 고르기'),chips,
         h('div',{style:'max-height:38vh;overflow:auto'},list),
-        h('label',{class:'lbl'},'직접 쓰기'),cText,cSrc,
+        h('label',{class:'lbl'},'직접 쓰기'),cText,cEn,cSrc,
         h('div',{class:'mact'},h('button',{class:'btn',onclick:()=>finish(null)},'닫기'),
-          h('button',{class:'btn pri',onclick:()=>{const t=cText.value.trim();if(!t){toast('문장을 입력해 주세요');return;}finish({text:t,src:cSrc.value.trim()||'—'});}},'직접 쓴 문장 쓰기'))));
+          h('button',{class:'btn pri',onclick:()=>{const t=cText.value.trim();if(!t){toast('문장을 입력해 주세요');return;}finish({text:t,src:cSrc.value.trim()||'—',en:cEn.value.trim()});}},'직접 쓴 문장 쓰기'))));
     document.body.append(bg);
   });
 }
@@ -409,6 +461,42 @@ async function autoWeather(e,tempIn,placeIn,paintChips){
 
 /* ───────── page layout engine ───────── */
 const MM=96/25.4;
+/* 단순화한 선 그림 요가 동작 (100×100 좌표) */
+const POSES={
+ mountain:{n:'산 자세',head:[50,14,6],lines:[[[50,22],[50,54]],[[50,54],[46,90]],[[50,54],[54,90]],[[50,27],[38,56]],[[50,27],[62,56]]]},
+ tree:{n:'나무 자세',head:[50,14,6],lines:[[[50,22],[50,54]],[[50,54],[50,90]],[[50,54],[67,64],[51,73]],[[50,27],[39,12],[50,4]],[[50,27],[61,12],[50,4]]]},
+ warrior2:{n:'전사 자세 2',head:[52,16,6],lines:[[[50,24],[50,54]],[[50,54],[76,62],[76,90]],[[50,54],[22,90]],[[8,29],[92,29]]]},
+ triangle:{n:'삼각 자세',head:[74,35,6],lines:[[[46,54],[16,90]],[[46,54],[76,90]],[[46,54],[66,41]],[[66,41],[73,74]],[[66,41],[64,6]]]},
+ downdog:{n:'다운독',head:[38,66,5.5],lines:[[[14,88],[38,50],[56,22],[88,88]]]},
+ child:{n:'아이 자세',head:[26,76,6],lines:[[[76,68],[40,72]],[[40,72],[12,86]],[[76,68],[58,84],[88,86]]]},
+ cobra:{n:'코브라 자세',head:[30,44,6],lines:[[[90,84],[52,84]],[[52,84],[34,56]],[[34,58],[30,84]]]},
+ chair:{n:'의자 자세',head:[48,18,6],lines:[[[50,90],[64,66],[40,58]],[[40,58],[46,28]],[[46,30],[68,10]],[[46,30],[60,8]]]},
+ bridge:{n:'다리 자세',head:[8,80,5.5],lines:[[[14,86],[44,54]],[[44,54],[70,62],[74,88]],[[14,87],[38,87]]]},
+ savasana:{n:'송장 자세',head:[14,76,6],lines:[[[22,80],[60,80]],[[60,80],[90,75]],[[60,80],[90,86]],[[30,81],[52,87]]]},
+ fold:{n:'서서 전굴',head:[34,74,5.5],lines:[[[58,90],[58,50]],[[58,50],[44,70]],[[44,68],[40,90]]]},
+ cat:{n:'고양이·소 자세',head:[16,64,5.5],lines:[[[28,62],[48,56],[70,62]],[[28,62],[28,90]],[[70,62],[70,90]]]},
+ sit:{n:'편안한 앉은 자세',head:[50,24,6],lines:[[[50,32],[50,62]],[[50,62],[28,80],[62,85]],[[50,62],[72,80],[38,85]],[[50,36],[34,62],[30,79]],[[50,36],[66,62],[70,79]]]}
+};
+const POSE_KEYS=Object.keys(POSES);
+function poseSvg(p){
+  const pl=p.lines.map(l=>'<polyline points="'+l.map(q=>q.join(',')).join(' ')+'"/>').join('');
+  const hd=p.head;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" fill="none" stroke="#4f6b55" stroke-linecap="round" stroke-linejoin="round">'
+   +'<line x1="8" y1="94" x2="92" y2="94" stroke-width="2.4" opacity=".5"/>'
+   +'<g stroke-width="10" opacity=".3">'+pl+'<circle cx="'+hd[0]+'" cy="'+hd[1]+'" r="'+hd[2]+'" fill="#4f6b55"/></g>'
+   +'<g stroke-width="5.2">'+pl+'<circle cx="'+hd[0]+'" cy="'+hd[1]+'" r="'+hd[2]+'" fill="#4f6b55"/></g></svg>';
+}
+function bgEl(key,flip,g){
+  const p=POSES[key];if(!p)return null;
+  const size=Math.round(Math.min(g.bodyW*0.95,g.bodyH*0.85));
+  const el=h('div',{class:'pg-bg',style:`width:${size}px;height:${size}px;left:${Math.round((g.W-size)/2)}px;top:${g.m.t+Math.round((g.bodyH-size)/2)}px${flip?';transform:scaleX(-1)':''}`});
+  el.innerHTML=poseSvg(p);return el;
+}
+function poseFor(e,k,bk){
+  if(bk.bg===false||e.pose==='none')return null;
+  if(e.pose&&POSES[e.pose])return e.pose;
+  return POSE_KEYS[(hash(e.id)+k)%POSE_KEYS.length];
+}
 const PAGE_CSS=`
 .pg{box-sizing:border-box;position:relative;background:#fffefa;color:#2a2823;font-family:'Noto Serif KR','Nanum Myeongjo',serif;overflow:hidden;line-height:1.7}
 .pg *{box-sizing:border-box}
@@ -421,7 +509,7 @@ const PAGE_CSS=`
 .pg figure img{display:block;margin:0 auto;max-width:100%;width:auto;height:auto;border-radius:1px}
 .pg figcaption{font-family:'Noto Sans KR',sans-serif;font-size:.7em;color:#8a8376;margin-top:.55em;line-height:1.5}
 .pg-foot{position:absolute;display:flex;flex-direction:column;border-top:1px solid #e6dfd0;padding-top:.7em}
-.pg-q{flex:1;overflow:hidden;font-size:.7em;line-height:1.65;color:#6d675b;word-break:keep-all}
+.pg-q{flex:1;overflow:hidden;font-size:.66em;line-height:1.55;color:#6d675b;word-break:keep-all}
 .pg-q cite{display:block;font-family:'Noto Sans KR',sans-serif;font-style:normal;font-size:.9em;color:#9a9385;margin-top:.2em}
 .pg-num{flex:none;font-family:'Noto Sans KR',sans-serif;font-size:.68em;color:#9a9385;text-align:center;margin-top:.5em}
 .pg.cover,.pg.toc{display:flex;flex-direction:column}
@@ -437,6 +525,12 @@ const PAGE_CSS=`
 .toc-row .tt{flex:0 1 auto;word-break:keep-all}
 .toc-row .dots{flex:1;min-width:1.5em;border-bottom:1px dotted #b9b2a2;transform:translateY(-.3em)}
 .toc-row .tp{flex:none;font-family:'Noto Sans KR',sans-serif;font-size:.8em;color:#6d675b}
+.pg>*{position:relative;z-index:1}
+.pg>.pg-bg{position:absolute;z-index:0;opacity:.1;pointer-events:none}
+.pg>.pg-foot{position:absolute}
+.pg-row{display:flex;gap:.8em;margin:1em 0;align-items:flex-start}
+.pg-row figure{margin:0;flex:1 1 0;min-width:0}
+.pg-q .en{margin-top:.25em;color:#8a8376;font-size:.94em}
 `;
 $('#pagecss').textContent=PAGE_CSS;
 
@@ -445,7 +539,7 @@ function geom(size){
   const W=Math.round(S.w*MM),H=Math.round(S.h*MM);
   const k=S.w/148;
   const m={t:Math.round(16*k*MM),b:Math.round(11*k*MM),x:Math.round(17*k*MM)};
-  const foot=Math.round(24*k*MM);
+  const foot=Math.round(32*k*MM);
   return{S,W,H,m,foot,fs:14.5*k,bodyW:W-2*m.x,bodyH:H-m.t-m.b-foot};
 }
 function mkPageEl(g,cls){
@@ -481,9 +575,14 @@ async function buildPages(bk){
     const meta=[fmtDate(e.date),wText(e,false),e.place].filter(Boolean).join('  ·  ');
     pg.body.append(h('div',{class:'pg-meta'},meta));
     if(e.title.trim())pg.body.append(h('div',{class:'pg-title'},e.title.trim()));
-    for(const b of e.blocks){
+    for(let bi=0;bi<e.blocks.length;bi++){
+      const b=e.blocks[bi];
       if(b.t==='img'){
-        const fig=h('figure',null,h('img',{src:b.src,width:b.w||'',height:b.h||'',style:`max-height:${imgMax}px`,alt:''}),b.caption&&b.caption.trim()?h('figcaption',null,b.caption.trim()):null);
+        const mkFig=(x,mx)=>h('figure',null,h('img',{src:x.src,width:x.w||'',height:x.h||'',style:`max-height:${mx}px`,alt:''}),x.caption&&x.caption.trim()?h('figcaption',null,x.caption.trim()):null);
+        const nb=e.blocks[bi+1];
+        let fig;
+        if(b.half&&nb&&nb.t==='img'&&nb.half){fig=h('div',{class:'pg-row'},mkFig(b,Math.round(imgMax*0.7)),mkFig(nb,Math.round(imgMax*0.7)));bi++;}
+        else fig=mkFig(b,imgMax);
         pg.body.append(fig);
         if(!fits(pg.body)&&pg.body.children.length>1){fig.remove();pg=mk(e,++k);pg.body.append(fig);}
         continue;
@@ -516,6 +615,7 @@ async function buildPages(bk){
   if(bk.subtitle)cover.append(h('div',{class:'cv-sub'},bk.subtitle));
   if(bk.author)cover.append(h('div',{class:'cv-by'},bk.author));
   if(entries.length){const a=entries[0].date,z=entries[entries.length-1].date;cover.append(h('div',{class:'cv-range'},a.replace(/-/g,'.')+(a!==z?' – '+z.replace(/-/g,'.'):'')));}
+  if(bk.bg!==false){const cb=bgEl('sit',false,g);if(cb)cover.prepend(cb);}
   front.push(cover);
   const firsts=content.filter(p=>p.k===0);
   const rowsPer=Math.max(5,Math.floor((g.H-g.m.t-g.m.b-5*g.fs)/(2.1*g.fs*0.95)));
@@ -526,14 +626,18 @@ async function buildPages(bk){
     const el=mkPageEl(g,'toc');
     el.append(h('div',{class:'toc-h'},t===0?'차례':'차례 (계속)'));
     firsts.slice(t*rowsPer,(t+1)*rowsPer).forEach(p=>el.append(h('div',{class:'toc-row'},h('span',{class:'tl'},shortDate(p.e.date)),h('span',{class:'tt'},p.e.title.trim()||'(제목 없음)'),h('span',{class:'dots'}),h('span',{class:'tp'},p.no))));
+    if(bk.bg!==false){const tb=bgEl('tree',false,g);if(tb)el.prepend(tb);}
     front.push(el);
   }
   /* footers */
   content.forEach(p=>{
-    const q=p.k===0&&p.e.quote&&p.e.quote.text?p.e.quote:(()=>{const x=Q[(hash(p.e.id)+p.k*5)%Q.length];return{text:x.text,src:x.src};})();
+    const q=p.k===0&&p.e.quote&&p.e.quote.text?p.e.quote:(()=>{const x=Q[(hash(p.e.id)+p.k*5)%Q.length];return{text:x.text,src:x.src,en:x.en};})();
+    const en=qEn(q);
     p.el.append(h('div',{class:'pg-foot',style:`left:${g.m.x}px;right:${g.m.x}px;bottom:${g.m.b}px;height:${g.foot}px`},
-      h('div',{class:'pg-q'},'“'+q.text+'”',h('cite',null,'— '+q.src)),
+      h('div',{class:'pg-q'},h('div',null,'“'+q.text+'”'),en?h('div',{class:'en'},'“'+en+'”'):null,h('cite',null,'— '+q.src)),
       h('div',{class:'pg-num'},p.no)));
+    const pk=poseFor(p.e,p.k,bk);
+    if(pk){const bg=bgEl(pk,(hash(p.e.id)+p.k)%2===1,g);if(bg)p.el.prepend(bg);}
     p.el.remove();
   });
   holder.remove();
@@ -585,7 +689,7 @@ function entryText(e,mode){
     if(b.t==='img'){n++;const cap=(b.caption||'').trim();out.push(mode==='md'?`![${cap||'사진 '+n}](${imgName(e,n)})`:`[사진 ${n}${cap?': '+cap:''}]`);}
     else{const t=(b.text||'').split(/\n+/).map(s=>s.trim()).filter(Boolean).join('\n\n');if(t)out.push(t);}
   });
-  if(e.quote&&e.quote.text)out.push(mode==='md'?`> “${e.quote.text}”  \n> — ${e.quote.src}`:`“${e.quote.text}” — ${e.quote.src}`);
+  if(e.quote&&e.quote.text){const en=qEn(e.quote);out.push(mode==='md'?`> “${e.quote.text}”  \n`+(en?`> “${en}”  \n`:'')+`> — ${e.quote.src}`:`“${e.quote.text}”\n`+(en?`“${en}”\n`:'')+`— ${e.quote.src}`);}
   return out.join('\n\n');
 }
 function entryHtml(e){
@@ -596,7 +700,7 @@ function entryHtml(e){
     if(b.t==='img')s+='<figure><img src="'+b.src+'" alt="'+esc(b.caption||'')+'" style="max-width:100%">'+(b.caption?'<figcaption>'+esc(b.caption)+'</figcaption>':'')+'</figure>';
     else(b.text||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(t=>{s+='<p>'+esc(t)+'</p>';});
   });
-  if(e.quote&&e.quote.text)s+='<blockquote>“'+esc(e.quote.text)+'”<br>— '+esc(e.quote.src)+'</blockquote>';
+  if(e.quote&&e.quote.text){const en=qEn(e.quote);s+='<blockquote>“'+esc(e.quote.text)+'”<br>'+(en?'“'+esc(en)+'”<br>':'')+'— '+esc(e.quote.src)+'</blockquote>';}
   return s;
 }
 
@@ -610,10 +714,11 @@ function viewExport(root){
   const sizeSel=h('select',{onchange:ev=>{book.size=ev.target.value;touch();refreshPreview();}},Object.entries(SIZES).map(([k,v])=>h('option',{value:k,selected:book.size===k},v.n)));
   const tocChk=h('input',{type:'checkbox',checked:!!book.toc,style:'width:auto',onchange:ev=>{book.toc=ev.target.checked;touch();refreshPreview();}});
   const coverBtn=h('button',{class:'btn',onclick:()=>$('#coverIn').click()},book.cover?'표지 사진 바꾸기':'표지 사진 넣기');
+  const bgChk=h('input',{type:'checkbox',checked:book.bg!==false,style:'width:auto',onchange:ev=>{book.bg=ev.target.checked;touch();refreshPreview();}});
   wrap.append(h('div',{class:'card'},h('h3',null,'책 정보'),
     h('div',{class:'grid2'},bi('title','책 제목'),bi('subtitle','부제')),
     h('div',{class:'grid2'},bi('author','지은이 (필명)','예: 요가하는 아재'),h('div',null,h('label',{class:'lbl'},'판형'),sizeSel)),
-    h('div',{class:'row',style:'margin-top:12px'},h('label',{class:'row',style:'gap:6px;font-size:14px'},tocChk,'차례 넣기'),coverBtn,
+    h('div',{class:'row',style:'margin-top:12px'},h('label',{class:'row',style:'gap:6px;font-size:14px'},tocChk,'차례 넣기'),h('label',{class:'row',style:'gap:6px;font-size:14px'},bgChk,'쪽 배경 동작 넣기'),coverBtn,
       book.cover?h('button',{class:'btn',onclick:()=>{book.cover=null;touch();refreshPreview();render();}},'표지 사진 빼기'):null)));
   /* preview */
   const pvs=h('div',{class:'pvs',id:'pvs',tabindex:'0'});
