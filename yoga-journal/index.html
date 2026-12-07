@@ -274,12 +274,18 @@ function randomQuote(except){let q;do{q=Q[Math.floor(Math.random()*Q.length)];}w
 const qEn=q=>(q&&(q.en||((Q.find(x=>x.text===q.text)||{}).en)))||'';
 
 /* ───────── state ───────── */
-let book={v:1,title:'요가를 하며 생각한 것들',subtitle:'40대 아재의 요가 일지',author:'',cover:null,entries:[],places:[],size:'a5',toc:true};
+let book={v:1,title:'요가를 하며 생각한 것들',subtitle:'40대 아재의 요가 일지',author:'',cover:null,coverAid:null,entries:[],places:[],size:'a5',toc:true,tomb:{},synced:{},tombPushed:{},metaUpdated:0,syncedMeta:null};
 let view='list',cur=null,persistT,pagesDirty=true,built=null,buildTok=0,pend=null,blocksBox=null,booted=false;
 const statusEl=$('#status');
 function setStatus(t,bad){statusEl.textContent=t;statusEl.classList.toggle('bad',!!bad);}
 function touch(){pagesDirty=true;setStatus('저장 중…');clearTimeout(persistT);persistT=setTimeout(persist,500);}
-async function persist(){const ok=await Store.save(book);if(ok)setStatus('이 기기에 자동 저장됨');else setStatus('저장 안 됨 · 백업 파일을 저장하세요',true);}
+let localOK=true;
+async function persist(){const ok=await Store.save(book);localOK=!!ok;refreshStatus();schedulePush(1500);}
+function refreshStatus(){
+  if(!localOK){setStatus('이 기기에 저장 안 됨 · 백업 파일을 저장하세요',true);return;}
+  const s=Sync.state;
+  setStatus(s==='synced'?'동기화됨 '+Sync.last:s==='pending'?'저장됨 · 동기화 중…':s==='connecting'?'저장됨 · 동기화 연결 중…':s==='slow'?'저장됨 · 동기화 연결 지연':s==='error'?'저장됨 · 동기화 재시도 대기':'이 기기에 자동 저장됨');
+}
 const entry=id=>book.entries.find(e=>e.id===id);
 function newEntry(){return{id:uid(),date:todayISO(),weather:'',temp:'',place:book.places[0]||'',title:'',blocks:[{t:'p',text:''}],quote:randomQuote(),created:Date.now()};}
 function sortedEntries(){return [...book.entries].sort((a,b)=>a.date===b.date?a.created-b.created:(a.date<b.date?-1:1));}
@@ -377,7 +383,7 @@ function viewEdit(root){
     h('div',{class:'row',style:'flex-wrap:nowrap'},posePv,h('div',{style:'flex:1;min-width:0'},poseSel,
       h('p',{class:'hint'},'각 쪽 뒤에 아주 흐리게 깔리는 요가 동작이에요. 자동으로 두면 쪽마다 다른 동작이 나오고, 하나를 고르면 이 일지 전체에 그 동작이 쓰여요.')))));
   wrap.append(h('div',{class:'row',style:'justify-content:space-between'},
-    h('button',{class:'btn danger',onclick:async()=>{if(await confirmBox('이 일지를 삭제할까요? 되돌릴 수 없어요.','삭제',true)){book.entries=book.entries.filter(x=>x.id!==e.id);cur=null;touch();go('list');}}},'일지 삭제'),
+    h('button',{class:'btn danger',onclick:async()=>{if(await confirmBox('이 일지를 삭제할까요? 되돌릴 수 없어요. (동기화 중인 다른 기기에서도 사라져요)','삭제',true)){book.entries=book.entries.filter(x=>x.id!==e.id);book.tomb[e.id]=Date.now();delete book.synced[e.id];delete book.tombPushed[e.id];cur=null;touch();go('list');}}},'일지 삭제'),
     h('div',{class:'row'},h('button',{class:'btn',onclick:()=>go('list')},'목록으로'),h('button',{class:'btn pri',onclick:()=>go('export')},'책으로 보기'))));
   root.append(wrap);
 }
@@ -583,7 +589,7 @@ async function buildPages(bk){
   await loadFonts(texts.filter(Boolean));
   /* preload images */
   const imgs=[];
-  for(const e of entries)for(const b of e.blocks)if(b.t==='img'){const im=new Image();im.src=b.src;imgs.push(im.decode?im.decode().catch(()=>{}):Promise.resolve());}
+  for(const e of entries)for(const b of e.blocks)if(b.t==='img'&&b.src){const im=new Image();im.src=b.src;imgs.push(im.decode?im.decode().catch(()=>{}):Promise.resolve());}
   await Promise.all(imgs);
   const holder=h('div',{style:'position:absolute;left:-99999px;top:0'});document.body.append(holder);
   const content=[];
@@ -597,6 +603,7 @@ async function buildPages(bk){
     if(e.title.trim())pg.body.append(h('div',{class:'pg-title'},e.title.trim()));
     for(let bi=0;bi<e.blocks.length;bi++){
       const b=e.blocks[bi];
+      if(b.t==='img'&&!b.src)continue;
       if(b.t==='img'){
         const mkFig=(x,mx)=>h('figure',null,h('img',{src:x.src,width:x.w||'',height:x.h||'',style:`max-height:${mx}px`,alt:''}),x.caption&&x.caption.trim()?h('figcaption',null,x.caption.trim()):null);
         const nb=e.blocks[bi+1];
@@ -739,7 +746,7 @@ function viewExport(root){
     h('div',{class:'grid2'},bi('title','책 제목'),bi('subtitle','부제')),
     h('div',{class:'grid2'},bi('author','지은이 (필명)','예: 요가하는 아재'),h('div',null,h('label',{class:'lbl'},'판형'),sizeSel)),
     h('div',{class:'row',style:'margin-top:12px'},h('label',{class:'row',style:'gap:6px;font-size:14px'},tocChk,'차례 넣기'),h('label',{class:'row',style:'gap:6px;font-size:14px'},bgChk,'쪽 배경 동작 넣기'),coverBtn,
-      book.cover?h('button',{class:'btn',onclick:()=>{book.cover=null;touch();refreshPreview();render();}},'표지 사진 빼기'):null)));
+      book.cover?h('button',{class:'btn',onclick:()=>{book.cover=null;book.coverAid=null;touch();refreshPreview();render();}},'표지 사진 빼기'):null)));
   /* preview */
   const pvs=h('div',{class:'pvs',id:'pvs',tabindex:'0'});
   const pvInfo=h('span',null,'');
@@ -794,14 +801,15 @@ function viewExport(root){
     h('div',{class:'row'},
       h('button',{class:'btn',onclick:()=>saveFile('요가일지-백업-'+todayISO()+'.json',JSON.stringify(book))},'전체 백업 저장 (.json)'),
       h('button',{class:'btn',onclick:()=>$('#bakIn').click()},'백업 불러오기')),
-    h('p',{class:'hint'},'글과 사진은 이 브라우저(이 기기)에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 꼭 저장해 두세요.')));
+    h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'btn',onclick:()=>{if(!Sync.on){toast('이 환경에서는 기기 간 동기화를 쓸 수 없어요. 백업 파일로 옮기세요.');return;}schedulePush(0);toast('동기화를 시작했어요');}},'지금 동기화')),
+    h('p',{class:'hint'},'폰과 PC에서 같은 계정으로 이 링크를 열면 같은 일지가 보여요. 글은 이 계정만 볼 수 있는 저장소에, 사진은 파일로 올라가요. 같은 일지를 두 기기에서 동시에 고치면 마지막에 저장한 쪽이 남아요. 동기화가 안 되는 환경(상단 상태 표시 참고)에서는 이 기기에만 저장되니 백업 파일을 꼭 저장해 두세요.')));
   root.append(wrap);
   refreshPreview();
 }
 function debounce(f,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms);};}
 $('#coverIn').addEventListener('change',async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  try{const r=await compress(f,1200,.85);book.cover=r.src;touch();if(view==='export')render();toast('표지 사진을 넣었어요');}catch(e){toast('사진을 읽지 못했어요');}
+  try{const r=await compress(f,1200,.85);book.cover=r.src;book.coverAid=null;touch();if(view==='export')render();toast('표지 사진을 넣었어요');}catch(e){toast('사진을 읽지 못했어요');}
 });
 $('#bakIn').addEventListener('change',async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
@@ -809,8 +817,13 @@ $('#bakIn').addEventListener('change',async ev=>{
     const j=JSON.parse(await f.text());
     if(!j||!Array.isArray(j.entries))throw new Error('bad');
     if(!await confirmBox('백업 파일의 내용('+j.entries.length+'편)으로 지금 내용을 덮어씁니다. 계속할까요?','불러오기',true))return;
+    const oldIds=book.entries.map(x=>x.id);
     book=Object.assign({v:1,title:'',subtitle:'',author:'',cover:null,entries:[],places:[],size:'a5',toc:true},j);
     book.entries.forEach(e=>{e.blocks=Array.isArray(e.blocks)?e.blocks:[];e.quote=e.quote||randomQuote();e.id=e.id||uid();e.created=e.created||Date.now();e.title=e.title||'';e.place=e.place||'';e.temp=e.temp==null?'':e.temp;e.weather=e.weather||'';});
+    const nowT=Date.now();
+    book.tomb={};book.synced={};book.tombPushed={};book.syncedMeta=null;book.metaUpdated=nowT;
+    oldIds.forEach(id=>{if(!book.entries.some(x=>x.id===id))book.tomb[id]=nowT;});
+    book.entries.forEach(x=>{x.updated=nowT;});
     cur=null;touch();go('list');toast('불러왔어요');
   }catch(e){toast('올바른 백업 파일이 아니에요');}
 });
@@ -852,15 +865,170 @@ async function exportPrintHtml(){
   saveFile(safeName(book.title)+'-인쇄용.html',html);
 }
 
+/* ───────── 기기 간 동기화 (db: 글 / assets: 사진) ─────────
+   글은 이 계정만 읽는 비공개 저장소(data/users/<id>)에, 사진은 파일 저장소에 올리고
+   일지 한 편 = 문서 하나로 마지막 수정이 이기는 방식으로 합칩니다. 로컬(IndexedDB)이 항상 먼저예요. */
+const Sync={on:false,ready:false,state:'off',col:null,assets:null,running:false,again:false,pt:null,timer:null,last:'',hydrating:false,warned:false};
+const stripImg=b=>b.t==='img'?{t:'img',aid:b.aid||null,w:b.w||0,h:b.h||0,caption:b.caption||'',half:!!b.half}:{t:'p',text:b.text||''};
+const sigObj=e=>({date:e.date,weather:e.weather||'',temp:e.temp==null?'':e.temp,place:e.place||'',title:e.title||'',pose:e.pose||'',quote:e.quote?{text:e.quote.text,src:e.quote.src,en:e.quote.en||''}:null,blocks:e.blocks.map(stripImg)});
+const sig=e=>JSON.stringify(sigObj(e));
+const plainEntry=e=>Object.assign({id:e.id,created:e.created,updated:e.updated},sigObj(e));
+const metaObj=()=>({title:book.title||'',subtitle:book.subtitle||'',author:book.author||'',size:book.size||'a5',toc:book.toc!==false,bg:book.bg!==false,places:book.places||[],coverAid:book.coverAid||null});
+const metaSig=()=>JSON.stringify(metaObj());
+function srcMap(){const m={};book.entries.forEach(e=>e.blocks.forEach(b=>{if(b.t==='img'&&b.aid&&b.src)m[b.aid]=b.src;}));if(book.coverAid&&book.cover)m[book.coverAid]=book.cover;return m;}
+function fromRemote(d,sm){
+  return{id:d.id,created:d.created||d.updated||Date.now(),updated:d.updated||0,date:d.date||todayISO(),weather:d.weather||'',temp:d.temp==null?'':d.temp,place:d.place||'',title:d.title||'',pose:d.pose||'',quote:d.quote||randomQuote(),
+    blocks:(d.blocks||[]).map(b=>b.t==='img'?{t:'img',aid:b.aid,w:b.w,h:b.h,caption:b.caption||'',half:!!b.half,src:(sm[b.aid]||'')}:{t:'p',text:b.text||''})};
+}
+function blobToDataUrl(b){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});}
+function applyMeta(d){
+  ['title','subtitle','author','size'].forEach(k=>{if(d[k]!=null)book[k]=d[k];});
+  book.toc=d.toc!==false;book.bg=d.bg!==false;book.places=Array.isArray(d.places)?d.places:[];
+  if((d.coverAid||null)!==(book.coverAid||null)){book.coverAid=d.coverAid||null;book.cover=book.coverAid?(srcMap()[book.coverAid]||null):null;}
+}
+/* 원격 문서 하나를 로컬에 반영. 바뀐 일지 id / 'meta' / null 을 돌려줘요. */
+function applyRemote(docId,d){
+  if(docId==='meta'){
+    const mine=metaSig();
+    const dirty=book.syncedMeta!=null&&book.syncedMeta!==mine;
+    if(dirty)return null;
+    const before=metaSig();applyMeta(d);
+    if(metaSig()===before){book.syncedMeta=before;book.metaUpdated=d.updated||book.metaUpdated;return null;}
+    book.syncedMeta=metaSig();book.metaUpdated=d.updated||0;return 'meta';
+  }
+  const id=d.id||docId.replace(/^e_/,'');
+  const local=entry(id);
+  if(d.deleted){
+    const dirty=!!local&&book.synced[id]!==sig(local);
+    if(local&&!dirty){book.entries=book.entries.filter(x=>x!==local);}
+    if(!dirty){book.tomb[id]=d.updated||Date.now();book.tombPushed[id]=true;delete book.synced[id];}
+    return local&&!dirty?id:null;
+  }
+  if(book.tomb[id]){if(book.tomb[id]>=(d.updated||0))return null;delete book.tomb[id];delete book.tombPushed[id];}
+  const re=fromRemote(d,srcMap()),rs=sig(re);
+  if(!local){book.entries.push(re);book.synced[id]=rs;return id;}
+  const ls=sig(local);
+  if(rs===ls){book.synced[id]=rs;local.updated=d.updated||local.updated;return null;}
+  if(book.synced[id]!==ls)return null;                 // 이 기기에 아직 못 올린 수정이 있으면 그쪽이 이겨요
+  book.entries[book.entries.indexOf(local)]=re;book.synced[id]=rs;return id;
+}
+async function hydrate(){
+  if(Sync.hydrating)return;Sync.hydrating=true;let changed=false;
+  try{
+    const jobs=[];
+    book.entries.forEach(e=>e.blocks.forEach(b=>{if(b.t==='img'&&b.aid&&(!b.src||b.remote))jobs.push(b);}));
+    for(const b of jobs){
+      try{const r=await fetch('/_blob/'+b.aid);if(!r.ok)throw new Error('x');b.src=await blobToDataUrl(await r.blob());delete b.remote;changed=true;}
+      catch(_){if(!b.src){b.src='/_blob/'+b.aid;b.remote=true;changed=true;}}
+    }
+    if(book.coverAid&&!book.cover){
+      try{const r=await fetch('/_blob/'+book.coverAid);if(!r.ok)throw new Error('x');book.cover=await blobToDataUrl(await r.blob());changed=true;}catch(_){book.cover='/_blob/'+book.coverAid;changed=true;}
+    }
+  }finally{Sync.hydrating=false;}
+  if(changed){pagesDirty=true;Store.save(book);softRender();}
+}
+function softRender(){
+  const a=document.activeElement,typing=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT');
+  if(view==='edit'&&cur&&!entry(cur)){go('list');return;}
+  if(typing)return;
+  if(view==='list'||view==='edit')render();
+}
+function onRemote(snap){
+  let changed=false,curChanged=false;
+  for(const ch of snap.docChanges()){
+    if(ch.type==='removed')continue;
+    const d=ch.doc.data();if(!d)continue;
+    const r=applyRemote(ch.doc.id,d);
+    if(r){changed=true;if(r===cur)curChanged=true;}
+  }
+  if(!snap.metadata.fromCache&&!Sync.ready){Sync.ready=true;clearTimeout(Sync.timer);Sync.state='pending';refreshStatus();schedulePush(300);}
+  if(changed){
+    pagesDirty=true;Store.save(book);hydrate();
+    if(curChanged&&view==='edit')toast('다른 기기에서 수정한 내용을 불러왔어요');
+    softRender();
+  }
+}
+function schedulePush(ms){
+  if(!Sync.on||!Sync.ready)return;
+  clearTimeout(Sync.pt);Sync.pt=setTimeout(pushDirty,ms);
+}
+async function pushDirty(){
+  if(!Sync.on||!Sync.ready)return;
+  if(Sync.running){Sync.again=true;return;}
+  Sync.running=true;Sync.state='pending';refreshStatus();
+  let failed=false;
+  try{
+    /* 표지 */
+    if(book.cover&&!book.coverAid&&book.cover.startsWith('data:')&&Sync.assets){
+      try{book.coverAid=(await Sync.assets.upload(dataUrlToBlob(book.cover))).id;}catch(e){failed=true;}
+    }
+    const ms=metaSig();
+    if(ms!==book.syncedMeta&&!(book.cover&&!book.coverAid&&Sync.assets)){
+      book.metaUpdated=Date.now();
+      await Sync.col.doc('meta').set(Object.assign(metaObj(),{updated:book.metaUpdated}));
+      book.syncedMeta=ms;
+    }
+    /* 일지 */
+    for(const e of [...book.entries]){
+      if(sig(e)===book.synced[e.id])continue;
+      let ok=true;
+      for(const b of e.blocks){
+        if(b.t==='img'&&!b.aid&&b.src&&b.src.startsWith('data:')){
+          if(!Sync.assets){ok=false;if(!Sync.warned){Sync.warned=true;toast('사진은 이 계정의 편집 권한이 있을 때만 다른 기기로 동기화돼요');}break;}
+          try{b.aid=(await Sync.assets.upload(dataUrlToBlob(b.src))).id;}catch(err){ok=false;failed=true;break;}
+        }
+      }
+      if(!ok)continue;
+      const s=sig(e);
+      e.updated=Date.now();
+      await Sync.col.doc('e_'+e.id).set(plainEntry(e));
+      book.synced[e.id]=s;
+      await sleep(80);
+    }
+    /* 삭제 표시 */
+    for(const id of Object.keys(book.tomb)){
+      if(book.tombPushed[id])continue;
+      await Sync.col.doc('e_'+id).set({id,deleted:true,updated:book.tomb[id]});
+      book.tombPushed[id]=true;
+    }
+    await Store.save(book);
+    const t=new Date();Sync.last=pad(t.getHours())+':'+pad(t.getMinutes());
+    Sync.state=failed?'error':'synced';
+    if(failed)setTimeout(()=>schedulePush(0),20000);
+  }catch(err){
+    Sync.state='error';console.warn('sync',err&&err.code,err&&err.message);
+    if(!(err&&err.code==='revoked'))setTimeout(()=>schedulePush(0),20000);
+    else Sync.on=false;
+  }finally{
+    Sync.running=false;refreshStatus();
+    if(Sync.again){Sync.again=false;schedulePush(500);}
+  }
+}
+async function syncInit(){
+  try{
+    if(!(window.claude&&claude.use))return;
+    const [db,user,assets]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets')]);
+    const uid=user?await user.id():null;
+    if(!db||!uid)return;
+    Sync.on=true;Sync.assets=assets||null;Sync.state='connecting';refreshStatus();
+    Sync.col=db.collection('data/users/'+uid);
+    Sync.timer=setTimeout(()=>{if(!Sync.ready){Sync.state='slow';refreshStatus();}},10000);
+    Sync.col.onSnapshot(onRemote,err=>{Sync.state='error';refreshStatus();if(err&&err.code==='revoked')Sync.on=false;});
+    hydrate();
+  }catch(e){Sync.on=false;Sync.state='off';refreshStatus();}
+}
+
 /* ───────── boot ───────── */
 (async function boot(){
   render();
   const saved=await Store.load();
   if(saved&&Array.isArray(saved.entries))book=Object.assign(book,saved);
+  book.tomb=book.tomb||{};book.synced=book.synced||{};book.tombPushed=book.tombPushed||{};
   booted=true;
   const probe=await Store.save(book);
-  setStatus(probe?'이 기기에 자동 저장됨':'저장 안 됨 · 백업 파일을 저장하세요',!probe);
+  localOK=!!probe;refreshStatus();
   render();
+  syncInit();
 })();
 })();
 </script>
