@@ -16,7 +16,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans 
 #stage{position:fixed;left:0;top:0;z-index:-1;pointer-events:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:sticky;top:0;z-index:20;background:rgba(244,239,228,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:20;background:rgba(244,239,228,.97);border-bottom:1px solid var(--line)}
 .top-in{max-width:880px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .brand{font-family:'Noto Serif KR',serif;font-weight:600;font-size:17px;letter-spacing:-.01em;margin-right:auto}
 .brand small{display:block;font:400 11px 'Noto Sans KR',sans-serif;color:var(--muted);letter-spacing:0}
@@ -87,6 +87,26 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .qitem cite{display:block;font:400 11.5px 'Noto Sans KR',sans-serif;color:var(--muted);font-style:normal}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a2823;color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
+html{touch-action:manipulation}
+button{-webkit-tap-highlight-color:transparent}
+@media(max-width:640px){
+ .top-in{padding:8px 14px}
+ .brand{font-size:15px}
+ .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(244,239,228,.97);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:6px}
+ .nav button{flex:1;min-height:46px;font-size:15px}
+ .wrap{padding:14px 14px calc(100px + env(safe-area-inset-bottom))}
+ .btn{min-height:44px;padding:10px 16px}
+ .mini{min-height:40px;padding:8px 12px;font-size:13px}
+ .btools button{min-height:38px;padding:6px 12px;font-size:13px}
+ .chip{padding:9px 13px;font-size:14px}
+ .ins{gap:8px}.ins .mini{flex:1}
+ input[type=text],input[type=date],input[type=number],select{min-height:44px;font-size:16px}
+ .ta{font-size:16px}
+ .card{padding:14px}
+ .hero h2{font-size:19px}
+ #toast{bottom:92px}
+ .mbox{max-height:90vh}
+}
 .posepv{width:84px;height:84px;flex:none;border:1px solid var(--line);border-radius:10px;background:#fffefa;padding:6px}
 .imglist{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .imglist figure{margin:0;width:110px;font-size:11px;color:var(--muted);text-align:center}
@@ -741,7 +761,8 @@ function viewExport(root){
   wrap.append(h('div',{class:'card'},h('h3',null,'미리보기'),pvs,nav,
     h('p',{class:'hint'},'일지 한 편이 길면 자동으로 여러 쪽에 나뉘고, 쪽마다 하단에 명언과 쪽번호가 들어가요.')));
   /* pdf */
-  const qSel=h('select',null,h('option',{value:'1.5'},'화면·공유용 (가벼움)'),h('option',{value:'3',selected:true},'인쇄·출판용 (고해상도, 오래 걸림)'));
+  const coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+  const qSel=h('select',null,h('option',{value:'1.5',selected:coarse},'화면·공유용 (가벼움, 폰 추천)'),h('option',{value:'3',selected:!coarse},'인쇄·출판용 (고해상도, 오래 걸림)'));
   const prog=h('progress',{value:0,max:1,style:'display:none'});
   const pdfBtn=h('button',{class:'btn pri',onclick:()=>exportPdf(qSel,prog,pdfBtn)},'PDF 저장');
   wrap.append(h('div',{class:'card'},h('h3',null,'PDF로 저장'),
